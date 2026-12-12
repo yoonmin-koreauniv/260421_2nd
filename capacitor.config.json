@@ -1,0 +1,9 @@
+{
+  "appId": "com.taskmanagement.assignment",
+  "appName": "Task Management",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  }
+}
