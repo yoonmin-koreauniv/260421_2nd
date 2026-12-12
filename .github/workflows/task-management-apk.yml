@@ -1,51 +1,46 @@
 name: Build Task Management Android APK
 on:
   push:
-    branches:
-      - task-management-apk-build
+    branches: [task-management-apk-build]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: npm
-          cache-dependency-path: frontend/package.json
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
       - uses: android-actions/setup-android@v3
-      - name: Extract Task Management source
-        run: base64 -d task_app_source.txt | tar xz
-      - name: Install Android SDK packages
+      - name: Install SDK components
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-      - name: Install frontend dependencies
-        working-directory: frontend
+      - name: Install Capacitor dependencies
         run: npm install
-      - name: Build React
-        working-directory: frontend
-        run: CI=false npm run build
-      - name: Add Android platform
-        working-directory: frontend
+      - name: Generate Android project
         run: npx cap add android
-      - name: Sync frontend
-        working-directory: frontend
+      - name: Sync web assets
         run: npx cap sync android
-      - name: Allow classroom HTTP connection
-        working-directory: frontend
-        run: node scripts/enable-http-dev.cjs
-      - name: Build debug APK
-        working-directory: frontend/android
+      - name: Allow HTTP backend for classroom demo
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('android/app/src/main/AndroidManifest.xml')
+          s=p.read_text()
+          s=s.replace('<application', '<application android:usesCleartextTraffic="true"', 1)
+          p.write_text(s)
+          PY
+      - name: Build installable debug APK
+        working-directory: android
         run: bash gradlew assembleDebug --no-daemon
-      - name: Copy APK
-        run: cp frontend/android/app/build/outputs/apk/debug/app-debug.apk Task_Management_App.apk
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk Task_Management_App.apk
       - uses: actions/upload-artifact@v4
         with:
           name: Task_Management_App_APK
